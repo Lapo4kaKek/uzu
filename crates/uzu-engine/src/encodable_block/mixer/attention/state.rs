@@ -115,18 +115,28 @@ impl KVCacheState {
             Self::Full {
                 length,
             } => {
-                let mut copies = Vec::with_capacity(accepted_indices.len());
-                for (destination_index, accepted_index) in accepted_indices.iter().copied().enumerate() {
-                    let source = suffix_base + accepted_index;
-                    let destination = suffix_base + destination_index as u32;
-                    if source != destination {
-                        copies.push(Copy {
-                            source,
-                            destination,
-                        });
-                    }
+                let n = accepted_indices.len();
+                // Strict ordering makes the last index sufficient to recognize 0..n.
+                if n <= u32::MAX as usize && accepted_indices.last().is_none_or(|&last| last as usize == n - 1) {
+                    *length += n as u32;
+                    return Vec::new();
                 }
-                *length += accepted_indices.len() as u32;
+
+                // After the first gap, every remaining row needs compaction.
+                let first_copy = accepted_indices
+                    .iter()
+                    .enumerate()
+                    .position(|(destination, &source)| source as usize != destination)
+                    .unwrap_or(n);
+                let copies = accepted_indices[first_copy..]
+                    .iter()
+                    .enumerate()
+                    .map(|(offset, &accepted_index)| Copy {
+                        source: suffix_base + accepted_index,
+                        destination: suffix_base + (first_copy + offset) as u32,
+                    })
+                    .collect();
+                *length += n as u32;
                 copies
             },
             Self::Ring {

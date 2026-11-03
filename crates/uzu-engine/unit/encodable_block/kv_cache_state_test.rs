@@ -194,3 +194,30 @@ fn bench_full_accept(c: &mut Criterion) {
     }
     group.finish();
 }
+
+#[uzu_test]
+fn full_accept_all_advances_length_without_copies() {
+    let mut state = KVCacheState::Full {
+        length: 100,
+    };
+
+    let copies = state.accept_all(4);
+
+    assert_eq!(state.view().prefix_len(), 104);
+    assert!(copies.is_empty());
+    assert_eq!(copies.capacity(), 0);
+}
+
+#[uzu_test]
+fn ring_accept_all_still_copies_when_wrapping() {
+    let mut state = KVCacheState::ring(3);
+
+    assert!(state.accept_all(3).is_empty());
+
+    let copies = state.accept_all(1);
+
+    assert_eq!(copies.len(), 1);
+    assert_eq!((copies[0].source, copies[0].destination), (3, 0));
+    assert_eq!(state.view().prefix_len(), 3);
+    assert_eq!(state.view().ring_params().unwrap().ring_offset, 1);
+}

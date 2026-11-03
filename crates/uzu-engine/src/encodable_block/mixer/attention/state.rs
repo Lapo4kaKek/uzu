@@ -104,6 +104,26 @@ impl KVCacheState {
         }
     }
 
+    fn accept_all(
+        &mut self,
+        count: u32,
+    ) -> Vec<Copy> {
+        match self {
+            Self::Full {
+                length,
+            } => {
+                *length += count;
+                Vec::new()
+            },
+            Self::Ring {
+                ..
+            } => {
+                let indices: Vec<u32> = (0..count).collect();
+                self.accept(&indices)
+            },
+        }
+    }
+
     fn accept(
         &mut self,
         accepted_indices: &[u32],

@@ -4768,6 +4768,7 @@ dependencies = [
  "futures",
  "hanashi",
  "jiff",
+ "nagare",
  "objc2",
  "objc2-app-kit",
  "objc2-foundation",
@@ -4784,6 +4785,7 @@ dependencies = [
  "tokio",
  "uuid",
  "uzu",
+ "wiremock",
 ]
 
 [[package]]

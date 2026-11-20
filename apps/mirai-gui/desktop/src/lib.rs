@@ -9,6 +9,7 @@ mod models;
 mod storage;
 mod system_ui;
 mod traffic_lights;
+mod training;
 mod updater;
 mod zoom;
 
@@ -150,6 +151,7 @@ pub fn run() {
             storage::cleanup::cleanup_preview,
             storage::cleanup::cleanup_execute,
             system_ui::set_window_theme,
+            training::preview_training_label,
             zoom::zoom_get,
             zoom::zoom_step,
             updater::update_check,

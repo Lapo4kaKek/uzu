@@ -19,7 +19,7 @@ use crate::{
         batch_topology::BatchTopology,
         linear::{Linear, LinearBlockError},
         mixer::{
-            Mixer, MixerEncodeError, MixerState,
+            Acceptance, Mixer, MixerEncodeError, MixerState,
             attention::rope::PrecalculatedRoPE,
             delta_net::tree_verify::{TreeVerifyEncodeArguments, TreeVerifyNewArguments},
         },
@@ -54,6 +54,26 @@ pub struct DeltaNetState<B: Backend> {
 }
 
 impl<B: Backend> MixerState<B> for DeltaNetState<B> {
+    fn encode_acceptance(
+        &mut self,
+        acceptance: Acceptance<'_>,
+        command_buffer: &mut <B::CommandBuffer as CommandBuffer>::Encoding,
+    ) -> Result<(), B::Error> {
+        match acceptance {
+            Acceptance::All(count) => {
+                let last_index = count.checked_sub(1).expect("delta net state attempted to accept zero indices");
+                if matches!(self.suffix_status.as_ref(), Some(DeltaNetSuffixStatus::Flat { .. })) {
+                    // Flat forward already advances the state; acceptance only checks the final row.
+                    self.encode_accept(&[last_index], command_buffer)
+                } else {
+                    let indices: Vec<u32> = (0..count).collect();
+                    self.encode_accept(&indices, command_buffer)
+                }
+            },
+            Acceptance::Selected(indices) => self.encode_accept(indices, command_buffer),
+        }
+    }
+
     fn prepare(
         &mut self,
         _context_length: u32,
@@ -653,3 +673,7 @@ impl<B: Backend> Mixer<B> for DeltaNet<B> {
         Ok(output)
     }
 }
+
+#[cfg(test)]
+#[path = "../../../unit/encodable_block/delta_net_state_test.rs"]
+mod tests;

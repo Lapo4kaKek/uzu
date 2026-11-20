@@ -7,7 +7,7 @@ use crate::{
         batch_topology::BatchTopology,
         linear::Linear,
         mixer::{
-            MixerState,
+            Acceptance, MixerState,
             attention::{
                 Attention, AttentionEncodeError, KVCacheView, qkv_norm::QKVNorm, rope::PrecalculatedRoPE,
                 state::AttentionState,
@@ -146,7 +146,7 @@ impl<B: Backend> Attention<B> {
             batch_dim,
             command_buffer,
         )?;
-        state.encode_accept(&(0..batch_dim).collect::<Box<[u32]>>(), command_buffer)?;
+        state.encode_acceptance(Acceptance::All(batch_dim), command_buffer)?;
         Ok(())
     }
 

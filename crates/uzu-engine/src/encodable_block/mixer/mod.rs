@@ -24,6 +24,13 @@ pub mod attention;
 pub mod delta_net;
 pub mod short_conv;
 
+#[derive(Clone, Copy)]
+pub enum Acceptance<'a> {
+    /// Accept the first `count` rows of the newly computed suffix, not the existing prefix.
+    All(u32),
+    Selected(&'a [u32]),
+}
+
 pub trait MixerState<B: Backend>: Any + Send {
     fn prepare(
         &mut self,
@@ -36,6 +43,20 @@ pub trait MixerState<B: Backend>: Any + Send {
         accepted_indices: &[u32],
         command_buffer: &mut <B::CommandBuffer as CommandBuffer>::Encoding,
     ) -> Result<(), B::Error>;
+
+    fn encode_acceptance(
+        &mut self,
+        acceptance: Acceptance<'_>,
+        command_buffer: &mut <B::CommandBuffer as CommandBuffer>::Encoding,
+    ) -> Result<(), B::Error> {
+        match acceptance {
+            Acceptance::All(count) => {
+                let indices: Vec<u32> = (0..count).collect();
+                self.encode_accept(indices.as_slice(), command_buffer)
+            },
+            Acceptance::Selected(indices) => self.encode_accept(indices, command_buffer),
+        }
+    }
 }
 
 impl<'a, B: Backend> MaybeMut<'a, dyn MixerState<B>> {

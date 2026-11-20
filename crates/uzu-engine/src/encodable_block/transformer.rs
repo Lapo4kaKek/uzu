@@ -11,7 +11,7 @@ use crate::{
     data_type::DataType,
     encodable_block::{
         batch_topology::BatchTopology,
-        mixer::{MixerState, attention::rope::PrecalculatedRoPE},
+        mixer::{Acceptance, MixerState, attention::rope::PrecalculatedRoPE},
         normalization::{Normalization, NormalizationNewError, PostLayerScalar, ShortcutMode},
         transformer_layer::{TransformerLayer, TransformerLayerError},
     },
@@ -60,6 +60,19 @@ impl<B: Backend> TransformerState<B> {
         accepted_indices: &[u32],
         command_buffer: &mut <B::CommandBuffer as CommandBuffer>::Encoding,
     ) -> Result<(), B::Error> {
+        self.encode_acceptance(Acceptance::Selected(accepted_indices), command_buffer)
+    }
+
+    pub fn encode_acceptance(
+        &mut self,
+        acceptance: Acceptance<'_>,
+        command_buffer: &mut <B::CommandBuffer as CommandBuffer>::Encoding,
+    ) -> Result<(), B::Error> {
+        let count = match acceptance {
+            Acceptance::All(count) => count,
+            Acceptance::Selected(indices) => indices.len() as u32,
+        };
+
         {
             let command_buffer = &mut *command_buffer.debug_group("transformer accept");
 
@@ -68,17 +81,21 @@ impl<B: Backend> TransformerState<B> {
                     continue;
                 };
 
-                layer_state.encode_accept(accepted_indices, command_buffer)?;
+                layer_state.encode_acceptance(acceptance, command_buffer)?;
             }
 
-            self.context_length += accepted_indices.len() as u32;
+            self.context_length += count;
         }
 
-        command_buffer.debug_point(&format!("accepted {} tokens", accepted_indices.len()));
+        command_buffer.debug_point(&format!("accepted {} tokens", count));
 
         Ok(())
     }
 }
+
+#[cfg(test)]
+#[path = "../../unit/encodable_block/transformer_state_test.rs"]
+mod tests;
 
 #[derive(Debug, Error)]
 pub enum TransformerNewError<B: Backend> {

@@ -7,7 +7,7 @@ use crate::{
         kernel::KVCacheUpdateKernel,
     },
     data_type::DataType,
-    encodable_block::mixer::{MixerState, attention::Attention},
+    encodable_block::mixer::{Acceptance, MixerState, attention::Attention},
     utils::size_for_shape::size_for_shape,
 };
 
@@ -116,11 +116,10 @@ impl KVCacheState {
                 Vec::new()
             },
             Self::Ring {
-                ..
-            } => {
-                let indices: Vec<u32> = (0..count).collect();
-                self.accept(&indices)
-            },
+                offset,
+                length,
+                capacity,
+            } => Self::accept_ring(offset, length, *capacity, 0..count),
         }
     }
 
@@ -163,30 +162,38 @@ impl KVCacheState {
                 offset,
                 length,
                 capacity,
-            } => {
-                let count = accepted_indices.len() as u32;
-                let mut copies = Vec::with_capacity(accepted_indices.len().min(*capacity as usize));
-                for (index, accepted_index) in accepted_indices.iter().copied().enumerate() {
-                    let source = suffix_base + accepted_index;
-                    let destination = (*offset + *length) % *capacity;
-                    // A copy is dead when a later accept in the same batch overwrites its
-                    // destination; emitting it would alias in a single kernel dispatch.
-                    if index as u32 + *capacity >= count && source != destination {
-                        copies.push(Copy {
-                            source,
-                            destination,
-                        });
-                    }
-
-                    if length < capacity {
-                        *length += 1;
-                    } else {
-                        *offset = (*offset + 1) % *capacity;
-                    }
-                }
-                copies
-            },
+            } => Self::accept_ring(offset, length, *capacity, accepted_indices.iter().copied()),
         }
+    }
+
+    fn accept_ring(
+        offset: &mut u32,
+        length: &mut u32,
+        capacity: u32,
+        accepted_indices: impl ExactSizeIterator<Item = u32>,
+    ) -> Vec<Copy> {
+        let suffix_base = *length;
+        let count = accepted_indices.len() as u32;
+        let mut copies = Vec::with_capacity(accepted_indices.len().min(capacity as usize));
+        for (index, accepted_index) in accepted_indices.enumerate() {
+            let source = suffix_base + accepted_index;
+            let destination = (*offset + *length) % capacity;
+            // A copy is dead when a later accept in the same batch overwrites its
+            // destination; emitting it would alias in a single kernel dispatch.
+            if index as u32 + capacity >= count && source != destination {
+                copies.push(Copy {
+                    source,
+                    destination,
+                });
+            }
+
+            if *length < capacity {
+                *length += 1;
+            } else {
+                *offset = (*offset + 1) % capacity;
+            }
+        }
+        copies
     }
 }
 
@@ -283,7 +290,18 @@ impl<B: Backend> MixerState<B> for AttentionState<B> {
         accepted_indices: &[u32],
         command_buffer: &mut <B::CommandBuffer as CommandBuffer>::Encoding,
     ) -> Result<(), B::Error> {
-        let copies = self.cache.accept(accepted_indices);
+        self.encode_acceptance(Acceptance::Selected(accepted_indices), command_buffer)
+    }
+
+    fn encode_acceptance(
+        &mut self,
+        acceptance: Acceptance<'_>,
+        command_buffer: &mut <B::CommandBuffer as CommandBuffer>::Encoding,
+    ) -> Result<(), B::Error> {
+        let copies = match acceptance {
+            Acceptance::All(count) => self.cache.accept_all(count),
+            Acceptance::Selected(indices) => self.cache.accept(indices),
+        };
 
         if !copies.is_empty() {
             self.kv_cache_update.encode(

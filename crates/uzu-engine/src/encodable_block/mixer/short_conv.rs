@@ -12,7 +12,7 @@ use crate::{
     encodable_block::{
         batch_topology::BatchTopology,
         linear::{Linear, LinearBlockError},
-        mixer::{Mixer, MixerEncodeError, MixerState, attention::rope::PrecalculatedRoPE},
+        mixer::{Acceptance, Mixer, MixerEncodeError, MixerState, attention::rope::PrecalculatedRoPE},
     },
     safetensors::{ParameterLoaderError, ParameterTree},
     utils::{maybe_mut::MaybeMut, size_for_shape::size_for_shape},
@@ -33,6 +33,21 @@ pub struct ShortConvState<B: Backend> {
 }
 
 impl<B: Backend> MixerState<B> for ShortConvState<B> {
+    fn encode_acceptance(
+        &mut self,
+        acceptance: Acceptance<'_>,
+        command_buffer: &mut <B::CommandBuffer as CommandBuffer>::Encoding,
+    ) -> Result<(), B::Error> {
+        match acceptance {
+            Acceptance::All(count) => {
+                let last_index = count.checked_sub(1).expect("short conv state attempted to accept zero indices");
+                // Both flat and trie acceptance use only the final selected state.
+                self.encode_accept(&[last_index], command_buffer)
+            },
+            Acceptance::Selected(indices) => self.encode_accept(indices, command_buffer),
+        }
+    }
+
     fn prepare(
         &mut self,
         _context_length: u32,
@@ -348,3 +363,7 @@ impl<B: Backend> Mixer<B> for ShortConv<B> {
         Ok(output)
     }
 }
+
+#[cfg(test)]
+#[path = "../../../unit/encodable_block/short_conv_state_test.rs"]
+mod tests;

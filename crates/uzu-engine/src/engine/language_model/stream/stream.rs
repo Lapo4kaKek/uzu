@@ -18,7 +18,7 @@ use crate::{
         kernel::ContextRingUpdateKernel,
     },
     data_type::DataType,
-    encodable_block::{batch_topology::BatchTopology, sampling::SamplingMethod},
+    encodable_block::{batch_topology::BatchTopology, mixer::Acceptance, sampling::SamplingMethod},
     engine::language_model::{
         LanguageModel,
         state::LanguageModelState,
@@ -310,7 +310,7 @@ impl<'a, B: Backend> LanguageModelStream<'a, B> {
 
                 model_state
                     .transformer_state
-                    .encode_accept(&(0..input_chunk.len() as u32).collect::<Box<[u32]>>(), &mut command_buffer)
+                    .encode_acceptance(Acceptance::All(input_chunk.len() as u32), &mut command_buffer)
                     .map_err(LanguageModelStreamError::Backend)?;
 
                 if let Some(speculator) = model.speculator.as_ref() {
@@ -714,7 +714,7 @@ impl<'a, B: Backend> LanguageModelStream<'a, B> {
         if full_accept {
             self.model_state
                 .transformer_state
-                .encode_accept(&(0..batch_dim.size()).collect::<Box<[u32]>>(), &mut command_buffer)
+                .encode_acceptance(Acceptance::All(batch_dim.size()), &mut command_buffer)
                 .map_err(LanguageModelStreamError::Backend)?;
 
             if let Some(speculator) = self.model.speculator.as_ref() {

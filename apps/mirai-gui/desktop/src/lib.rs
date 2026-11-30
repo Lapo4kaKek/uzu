@@ -118,6 +118,7 @@ pub fn run() {
         .manage(chat::ChatState::default())
         .manage(analytics::AnalyticsState::default())
         .manage(downloads::DownloadsState::default())
+        .manage(training::TrainingState::default())
         .manage(updater::UpdaterState::default())
         .manage(zoom::ZoomState::default())
         .invoke_handler(tauri::generate_handler![
@@ -152,6 +153,7 @@ pub fn run() {
             storage::cleanup::cleanup_execute,
             system_ui::set_window_theme,
             training::preview_training_label,
+            training::train_adapter,
             zoom::zoom_get,
             zoom::zoom_step,
             updater::update_check,

@@ -23,7 +23,7 @@ serde_json.workspace = true
 plist.workspace = true
 schemars.workspace = true
 thiserror.workspace = true
-tokio = { workspace = true, features = ["rt-multi-thread", "sync", "time"] }
+tokio = { workspace = true, features = ["io-util", "process", "rt-multi-thread", "sync", "time"] }
 futures.workspace = true
 jiff.workspace = true
 uuid.workspace = true

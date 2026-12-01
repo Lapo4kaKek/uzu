@@ -13,7 +13,7 @@ publish = false
 tauri-build.workspace = true
 
 [dependencies]
-nagare.workspace = true
+reqwest.workspace = true
 tauri.workspace = true
 tauri-plugin-dialog.workspace = true
 tauri-plugin-notification.workspace = true

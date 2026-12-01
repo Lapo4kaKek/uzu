@@ -13,55 +13,78 @@ use crate::error::{AppError, AppResult};
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct TrainingRequest {
+pub(super) struct StudentConfig {
     python_environment: PathBuf,
-    dataset_directory: PathBuf,
     model: String,
     iterations: u32,
 }
 
+impl StudentConfig {
+    pub(super) async fn validate(&self) -> AppResult<()> {
+        let python = self.python_environment.join("bin/python");
+        if !self.python_environment.is_absolute()
+            || !self.python_environment.join("pyvenv.cfg").is_file()
+            || !python.is_file()
+        {
+            return Err(AppError::msg("Choose a Python virtual environment with mlx-lm[train] installed."));
+        }
+
+        let model = self.model.trim();
+        if model.is_empty() || model.starts_with('-') {
+            return Err(AppError::msg("Enter a Hugging Face model ID or an absolute model folder path."));
+        }
+        let model_path = Path::new(model);
+        if model_path.is_absolute() && !model_path.join("config.json").is_file() {
+            return Err(AppError::msg("The student model folder must contain config.json."));
+        }
+        if self.iterations == 0 {
+            return Err(AppError::msg("Set at least one training step."));
+        }
+
+        let status = Command::new(python)
+            .args(["-I", "-c", "from importlib.util import find_spec; raise SystemExit(find_spec('mlx_lm') is None)"])
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .kill_on_drop(true)
+            .status()
+            .await?;
+        if !status.success() {
+            return Err(AppError::msg("Install mlx-lm[train] in the selected Python environment."));
+        }
+
+        Ok(())
+    }
+}
+
 pub(super) async fn train(
-    request: TrainingRequest,
-    jobs_directory: &Path,
+    request: StudentConfig,
+    dataset_directory: &Path,
+    job_directory: &Path,
     on_output: impl Fn(String),
 ) -> AppResult<PathBuf> {
-    let python = request.python_environment.join("bin/python");
-    if !request.python_environment.is_absolute()
-        || !request.python_environment.join("pyvenv.cfg").is_file()
-        || !python.is_file()
-    {
-        return Err(AppError::msg("Choose a Python virtual environment with mlx-lm[train] installed."));
-    }
-
-    let train_file = request.dataset_directory.join("train.jsonl");
-    if !request.dataset_directory.is_absolute()
+    let train_file = dataset_directory.join("train.jsonl");
+    if !dataset_directory.is_absolute()
         || !train_file.metadata().is_ok_and(|metadata| metadata.is_file() && metadata.len() > 0)
     {
         return Err(AppError::msg("Choose a folder containing a non-empty train.jsonl."));
     }
 
-    let model = request.model.trim();
-    if model.is_empty() || model.starts_with('-') {
-        return Err(AppError::msg("Enter a Hugging Face model ID or an absolute model folder path."));
-    }
-    if request.iterations == 0 {
-        return Err(AppError::msg("Set at least one training step."));
-    }
-
-    let job_directory = jobs_directory.join(uuid::Uuid::new_v4().to_string());
     let adapter_directory = job_directory.join("adapters");
-    std::fs::create_dir_all(&job_directory)?;
+    std::fs::create_dir_all(job_directory)?;
+    let python = request.python_environment.join("bin/python");
+    let model = request.model.trim();
 
     let mut child = Command::new(python)
         .args(["-I", "-u", "-m", "mlx_lm", "lora", "--model", model, "--train", "--data"])
-        .arg(&request.dataset_directory)
+        .arg(dataset_directory)
         .args(["--fine-tune-type", "lora", "--mask-prompt", "--batch-size", "1", "--iters"])
         .arg(request.iterations.to_string())
         .arg("--steps-per-report")
         .arg((request.iterations / 10).clamp(1, 10).to_string())
         .arg("--adapter-path")
         .arg(&adapter_directory)
-        .current_dir(&job_directory)
+        .current_dir(job_directory)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())

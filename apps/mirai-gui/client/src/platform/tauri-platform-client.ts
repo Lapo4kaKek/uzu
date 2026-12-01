@@ -7,6 +7,7 @@ import { tauriSettings } from "./services/settings/tauri";
 import { tauriStorage } from "./services/storage/tauri";
 import { ensureExternalLinkInterception, tauriSystem } from "./services/system/tauri";
 import { tauriSystemUi } from "./services/system-ui/tauri";
+import { tauriTraining } from "./services/training/tauri";
 import { tauriUpdater } from "./services/updater/tauri";
 
 export class TauriPlatformClient implements PlatformClient {
@@ -19,6 +20,7 @@ export class TauriPlatformClient implements PlatformClient {
   readonly systemUi = tauriSystemUi;
   readonly updater = tauriUpdater;
   readonly dialogs = tauriDialogs;
+  readonly training = tauriTraining;
 
   constructor() {
     ensureExternalLinkInterception();

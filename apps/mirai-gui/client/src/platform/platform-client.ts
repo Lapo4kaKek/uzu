@@ -6,6 +6,7 @@ import type { SettingsService } from "./services/settings";
 import type { StorageService } from "./services/storage";
 import type { SystemService } from "./services/system";
 import type { SystemUiService } from "./services/system-ui";
+import type { TrainingService } from "./services/training";
 import type { UpdaterService } from "./services/updater";
 
 export type PlatformClient = {
@@ -18,6 +19,7 @@ export type PlatformClient = {
   systemUi: SystemUiService;
   updater: UpdaterService;
   dialogs: DialogsService;
+  training?: TrainingService;
 };
 
 export { navigationRequestTypes } from "./types/navigation";

@@ -21,6 +21,8 @@ import { buildFamiliesView, formatParamRange, type FamilyEntry } from "../../lib
 import { FamilyDetailPage } from "../family-detail-page";
 import { LocalModelsHeader } from "./local-models-header";
 import { useModelDeletion } from "./use-model-deletion";
+import { TrainingDialog } from "../training-dialog";
+import { getPlatform } from "@/platform/platform-singleton";
 
 const TEXT_14 = "text-[14px] font-[450] leading-[1.5]";
 const TEXT_14_STYLE = { fontVariationSettings: "'opsz' 20" } as const;
@@ -34,6 +36,8 @@ export function LocalModelsPage() {
 
   const [selectedFamilyId, setSelectedFamilyId] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [trainingOpen, setTrainingOpen] = useState(false);
+  const training = getPlatform().training;
 
   // Which way the last move went, so the new level slides in from that side. Null on first load:
   // the page just appears.
@@ -160,6 +164,7 @@ export function LocalModelsPage() {
                   selectedFamily={selectedFamily}
                   isMobile={isMobile}
                   onBack={() => selectFamily(null)}
+                  onTrain={training ? () => setTrainingOpen(true) : undefined}
                   animationClassName={levelAnimation}
                 />
               }
@@ -228,6 +233,7 @@ export function LocalModelsPage() {
             </PageScroller>
           </div>
         </div>
+        {training && <TrainingDialog open={trainingOpen} onClose={() => setTrainingOpen(false)} service={training} />}
         <Modal
           open={pendingDeleteModel != null}
           onClose={closeDeleteModal}

@@ -1,6 +1,7 @@
 import { ChevronLeft } from "lucide-react";
 import { PageTitleBar } from "@/components/page-title-bar";
 import type { FamilyEntry } from "../../lib/view";
+import { Button } from "@/components/ui/button";
 import { IconAction } from "@/components/ui/icon-action";
 import { Tooltip } from "@/components/ui/tooltip";
 import { ModelVendorIcon } from "@/components/model-vendor-icon";
@@ -11,12 +12,19 @@ type LocalModelsHeaderProps = {
   selectedFamily?: FamilyEntry;
   isMobile: boolean;
   onBack: () => void;
+  onTrain?: () => void;
   /** Slides the title in with the page when moving between the families and a family. */
   animationClassName?: string;
 };
 
 /** The page title, set like the chats page: in the column, at the top. A family adds a way back. */
-export function LocalModelsHeader({ selectedFamily, isMobile, onBack, animationClassName }: LocalModelsHeaderProps) {
+export function LocalModelsHeader({
+  selectedFamily,
+  isMobile,
+  onBack,
+  onTrain,
+  animationClassName,
+}: LocalModelsHeaderProps) {
   const range = selectedFamily
     ? formatParamRange(selectedFamily.paramRange?.min, selectedFamily.paramRange?.max)
     : undefined;
@@ -53,7 +61,14 @@ export function LocalModelsHeader({ selectedFamily, isMobile, onBack, animationC
             </div>
           </>
         ) : (
-          <h1 className="text-[20px] font-[600] leading-[1.2] tracking-[-0.01em] text-label-title">Models</h1>
+          <>
+            <h1 className="text-[20px] font-[600] leading-[1.2] tracking-[-0.01em] text-label-title">Models</h1>
+            {onTrain && (
+              <Button kind="secondary" size="sm" className="ml-auto shrink-0" onClick={onTrain}>
+                Train adapter
+              </Button>
+            )}
+          </>
         )}
       </div>
     </PageTitleBar>
